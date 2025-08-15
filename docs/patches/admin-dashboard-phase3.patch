@@ -1,0 +1,78 @@
+From 42e8a9f5373aced326c43c00463485aadae11bc0 Mon Sep 17 00:00:00 2001
+From: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Mon, 11 Aug 2025 14:52:37 +0000
+Subject: [PATCH] feat: implement Phase 3 Admin Dashboard with comprehensive
+ reporting and user management
+
+- Add Usage and Audit collections with comprehensive analytics APIs
+- Implement per-user overrides system for role-based limits
+- Add per-agent allowlists with fine-grained access control
+- Create comprehensive users management interface with policy overrides
+- Extend recordUsage function to save analytics data to Usage collection
+- Add audit logging for all admin actions (ban/unban, delete, policy updates)
+- Create reporting dashboard with usage stats, audit logs, and export functionality
+- Update agent access control to check allowlists in addition to public/author permissions
+- Add user policy override endpoints for agentMaxCreate and monthlyTokenCap
+- Integrate audit logging service across admin operations
+
+Phase 3 Features:
+- Reporting dashboard with usage analytics and audit capabilities
+- Per-user overrides that take precedence over role permissions
+- Per-agent allowlists for roles and specific users
+- Enhanced users management with search, filtering, and policy controls
+- Comprehensive audit trail for admin actions
+- Export functionality for usage and audit data
+
+Link to Devin run: https://app.devin.ai/sessions/b4db978e7485411b81c67ecca4a0062d
+Requested by: Adam (@mrgizmo212)
+
+Co-Authored-By: Adam <info@truetradinggroup.com>
+---
+ api/server/controllers/agents/v1.js         |  15 +-
+ api/server/routes/admin/index.js            |   1 +
+ api/server/routes/admin/reporting.js        |  88 ++++++
+ api/server/routes/admin/users.js            | 103 +++++++
+ api/server/routes/agents/v1.js              |  57 +++-
+ api/server/services/Threads/manage.js       |  16 +
+ api/server/services/auditService.js         |  20 ++
+ client/src/components/Admin/AdminShell.tsx  | 217 +++++++-------
+ client/src/components/Admin/ReportsPage.tsx | 305 ++++++++++++++++++++
+ client/src/components/Admin/UsersPage.tsx   | 190 ++++++++++++
+ client/src/components/Admin/index.ts        |   3 +
+ client/src/data-provider/Admin/api.ts       |  95 ++++++
+ client/src/data-provider/Admin/index.ts     |   1 +
+ client/src/data-provider/Admin/mutations.ts |  59 ++--
+ client/src/data-provider/Admin/queries.ts   | 106 +++----
+ client/src/routes/Admin.tsx                 | 117 +-------
+ packages/data-schemas/src/methods/audit.ts  | 115 ++++++++
+ packages/data-schemas/src/methods/index.ts  |  10 +-
+ packages/data-schemas/src/methods/usage.ts  | 127 ++++++++
+ packages/data-schemas/src/models/audit.ts   |   7 +
+ packages/data-schemas/src/models/index.ts   |   4 +
+ packages/data-schemas/src/models/usage.ts   |   7 +
+ packages/data-schemas/src/schema/agent.ts   |  14 +
+ packages/data-schemas/src/schema/audit.ts   |  51 ++++
+ packages/data-schemas/src/schema/index.ts   |   2 +
+ packages/data-schemas/src/schema/usage.ts   |  59 ++++
+ packages/data-schemas/src/schema/user.ts    |   8 +
+ packages/data-schemas/src/types/agent.ts    |   4 +
+ packages/data-schemas/src/types/audit.ts    |  34 +++
+ packages/data-schemas/src/types/index.ts    |   2 +
+ packages/data-schemas/src/types/usage.ts    |  35 +++
+ packages/data-schemas/src/types/user.ts     |   4 +
+ 32 files changed, 1550 insertions(+), 326 deletions(-)
+ create mode 100644 api/server/routes/admin/reporting.js
+ create mode 100644 api/server/services/auditService.js
+ create mode 100644 client/src/components/Admin/ReportsPage.tsx
+ create mode 100644 client/src/components/Admin/UsersPage.tsx
+ create mode 100644 client/src/data-provider/Admin/api.ts
+ create mode 100644 packages/data-schemas/src/methods/audit.ts
+ create mode 100644 packages/data-schemas/src/methods/usage.ts
+ create mode 100644 packages/data-schemas/src/models/audit.ts
+ create mode 100644 packages/data-schemas/src/models/usage.ts
+ create mode 100644 packages/data-schemas/src/schema/audit.ts
+ create mode 100644 packages/data-schemas/src/schema/usage.ts
+ create mode 100644 packages/data-schemas/src/types/audit.ts
+ create mode 100644 packages/data-schemas/src/types/usage.ts
+
+

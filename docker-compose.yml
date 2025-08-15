@@ -1,0 +1,55 @@
+services:
+  mongodb:
+    image: mongo:6
+    container_name: neuronests-mongodb
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD}
+    restart: unless-stopped
+    volumes:
+      - ./mongo_data:/data/db
+    ports:
+      - "127.0.0.1:27018:27017"
+
+  meilisearch:
+    image: getmeili/meilisearch:v1.12.3
+    container_name: neuronests-meilisearch
+    restart: unless-stopped
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${MEILI_MASTER_KEY}
+      MEILI_NO_ANALYTICS: "true"
+    volumes:
+      - ./meili_data:/meili_data
+    ports:
+      - "127.0.0.1:7700:7700"
+
+  vectordb:
+    image: ankane/pgvector:latest
+    container_name: neuronests-pgvector
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./pg_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:7432:5432"
+
+  rag_api:
+    image: ghcr.io/danny-avila/librechat-rag-api-dev-lite:latest
+    container_name: neuronests-rag
+    restart: unless-stopped
+    environment:
+      DB_HOST: vectordb
+      RAG_PORT: "8000"
+    depends_on:
+      - vectordb
+    ports:
+      - "127.0.0.1:8002:8000"
+
+networks:
+  default:
+    name: neuronests-net
+    external: true

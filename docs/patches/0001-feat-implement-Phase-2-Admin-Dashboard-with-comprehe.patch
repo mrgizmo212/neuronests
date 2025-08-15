@@ -1,0 +1,1071 @@
+From 58c0e57ae0b58b41387f015d0b8fac2bbfe28587 Mon Sep 17 00:00:00 2001
+From: Devin AI <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Mon, 11 Aug 2025 14:23:02 +0000
+Subject: [PATCH] feat: implement Phase 2 Admin Dashboard with comprehensive UI
+ pages
+
+Co-Authored-By: Adam <info@truetradinggroup.com>
+---
+ client/src/components/Admin/AgentsPage.tsx    | 209 ++++++++++++++++++
+ .../components/Admin/EndpointsModelsPage.tsx  | 199 +++++++++++++++++
+ client/src/components/Admin/LimitsPage.tsx    | 148 +++++++++++++
+ client/src/components/Admin/MCPPage.tsx       | 152 +++++++++++++
+ client/src/components/Admin/OverviewPage.tsx  |  75 +++++++
+ client/src/components/Admin/index.ts          |   5 +
+ client/src/components/Nav/AccountSettings.tsx |   6 +-
+ client/src/routes/Admin.tsx                   | 115 ++++++++++
+ client/src/routes/Dashboard.tsx               |   7 +-
+ client/src/routes/Layouts/DashBreadcrumb.tsx  |  18 +-
+ 10 files changed, 928 insertions(+), 6 deletions(-)
+ create mode 100644 client/src/components/Admin/AgentsPage.tsx
+ create mode 100644 client/src/components/Admin/EndpointsModelsPage.tsx
+ create mode 100644 client/src/components/Admin/LimitsPage.tsx
+ create mode 100644 client/src/components/Admin/MCPPage.tsx
+ create mode 100644 client/src/components/Admin/OverviewPage.tsx
+ create mode 100644 client/src/components/Admin/index.ts
+ create mode 100644 client/src/routes/Admin.tsx
+
+diff --git a/client/src/components/Admin/AgentsPage.tsx b/client/src/components/Admin/AgentsPage.tsx
+new file mode 100644
+index 00000000..4146736e
+--- /dev/null
++++ b/client/src/components/Admin/AgentsPage.tsx
+@@ -0,0 +1,209 @@
+import { useState, useEffect } from 'react';
+import { Settings, Search, Filter, Globe, Lock, MoreHorizontal, User } from 'lucide-react';
+import { SystemRoles } from 'librechat-data-provider';
+import { useLocalize, useAuthContext } from '~/hooks';
+import { Button, Input, DropdownPopup } from '@librechat/client';
+import { useGetAdminAgentsQuery } from '~/data-provider/Admin';
+
+export const AgentsPage = () => {
+  const localize = useLocalize();
+  const { user } = useAuthContext();
+  const [searchQuery, setSearchQuery] = useState('');
+  const [filter, setFilter] = useState('all');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
+
+  const { data: agents, isLoading } = useGetAdminAgentsQuery({ admin: true });
+  const [filteredAgents, setFilteredAgents] = useState([]);
+
+  useEffect(() => {
+    if (!agents) return;
+
+    let filtered = [...agents];
+
+    if (searchQuery) {
+      filtered = filtered.filter(
+        (agent) =>
+          agent.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          agent.description?.toLowerCase().includes(searchQuery.toLowerCase()),
+      );
+    }
+
+    switch (filter) {
+      case 'global':
+        filtered = filtered.filter((agent) => agent.isGlobal);
+        break;
+      case 'private':
+        filtered = filtered.filter((agent) => !agent.isGlobal);
+        break;
+      case 'collaborative':
+        filtered = filtered.filter((agent) => agent.isCollaborative);
+        break;
+      case 'non-collaborative':
+        filtered = filtered.filter((agent) => !agent.isCollaborative);
+        break;
+      default:
+        break;
+    }
+
+    setFilteredAgents(filtered);
+  }, [agents, searchQuery, filter]);
+
+  if (user?.role !== SystemRoles.ADMIN) {
+    return null;
+  }
+
+  const filterOptions = [
+    {
+      label: localize('com_ui_all_agents'),
+      onClick: () => setFilter('all'),
+    },
+    {
+      label: localize('com_ui_global_only'),
+      onClick: () => setFilter('global'),
+    },
+    {
+      label: localize('com_ui_private_only'),
+      onClick: () => setFilter('private'),
+    },
+    {
+      label: localize('com_ui_collaborative'),
+      onClick: () => setFilter('collaborative'),
+    },
+    {
+      label: localize('com_ui_non_collaborative'),
+      onClick: () => setFilter('non-collaborative'),
+    },
+  ];
+
+  return (
+    <div className="p-4">
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-lg font-semibold">{localize('com_ui_agents')}</h3>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="relative flex-1">
+          <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-text-secondary" />
+          <Input
+            className="pl-8"
+            placeholder={localize('com_ui_search_agents')}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+          />
+        </div>
+        <DropdownPopup
+          unmountOnHide={true}
+          menuId="agent-filter-dropdown"
+          isOpen={isFilterMenuOpen}
+          setIsOpen={setIsFilterMenuOpen}
+          trigger={
+            <Button size="sm" variant="outline" className="gap-1">
+              <Filter className="h-4 w-4" />
+              {localize('com_ui_filter')}
+            </Button>
+          }
+          items={filterOptions}
+          itemClassName="items-center justify-start"
+          sameWidth={true}
+        />
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-border-light">
+        <table className="w-full">
+          <thead className="bg-surface-tertiary">
+            <tr>
+              <th className="p-2 text-left">{localize('com_ui_name')}</th>
+              <th className="p-2 text-left">{localize('com_ui_provider')}</th>
+              <th className="p-2 text-center">{localize('com_ui_global')}</th>
+              <th className="p-2 text-center">{localize('com_ui_collaborative')}</th>
+              <th className="p-2 text-left">{localize('com_ui_author')}</th>
+              <th className="p-2 text-left">{localize('com_ui_updated')}</th>
+              <th className="p-2 text-left">{localize('com_ui_actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {isLoading ? (
+              <tr>
+                <td colSpan={7} className="p-4 text-center">
+                  {localize('com_ui_loading')}
+                </td>
+              </tr>
+            ) : filteredAgents.length === 0 ? (
+              <tr>
+                <td colSpan={7} className="p-4 text-center">
+                  {localize('com_ui_no_agents_found')}
+                </td>
+              </tr>
+            ) : (
+              filteredAgents.map((agent) => (
+                <tr key={agent.id} className="border-t border-border-light">
+                  <td className="p-2">
+                    <div className="flex items-center gap-2">
+                      <Settings className="h-4 w-4 text-blue-500" />
+                      {agent.name}
+                    </div>
+                  </td>
+                  <td className="p-2">{agent.provider || '-'}</td>
+                  <td className="p-2 text-center">
+                    {agent.isGlobal ? (
+                      <Globe className="mx-auto h-4 w-4 text-green-500" />
+                    ) : (
+                      <Lock className="mx-auto h-4 w-4 text-text-secondary" />
+                    )}
+                  </td>
+                  <td className="p-2 text-center">
+                    {agent.isCollaborative ? (
+                      <User className="mx-auto h-4 w-4 text-green-500" />
+                    ) : (
+                      <Lock className="mx-auto h-4 w-4 text-text-secondary" />
+                    )}
+                  </td>
+                  <td className="p-2">{agent.authorName || '-'}</td>
+                  <td className="p-2">
+                    {new Date(agent.updatedAt).toLocaleDateString() || '-'}
+                  </td>
+                  <td className="p-2">
+                    <Button size="sm" variant="ghost" className="h-8 w-8 p-0">
+                      <MoreHorizontal className="h-4 w-4" />
+                    </Button>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="mt-4 flex items-center justify-between">
+        <div>
+          {filteredAgents.length > 0 && (
+            <p className="text-sm text-text-secondary">
+              {localize('com_ui_showing')} {filteredAgents.length} {localize('com_ui_agents')}
+            </p>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={currentPage === 1}
+            onClick={() => setCurrentPage(currentPage - 1)}
+          >
+            {localize('com_ui_previous')}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={true}
+            onClick={() => setCurrentPage(currentPage + 1)}
+          >
+            {localize('com_ui_next')}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default AgentsPage;
+diff --git a/client/src/components/Admin/EndpointsModelsPage.tsx b/client/src/components/Admin/EndpointsModelsPage.tsx
+new file mode 100644
+index 00000000..2cd43cad
+--- /dev/null
++++ b/client/src/components/Admin/EndpointsModelsPage.tsx
+@@ -0,0 +1,199 @@
+import { useState } from 'react';
+import { Server, Edit, Save, X } from 'lucide-react';
+import { SystemRoles } from 'librechat-data-provider';
+import { useLocalize, useAuthContext } from '~/hooks';
+import { Button, Switch } from '@librechat/client';
+
+export const EndpointsModelsPage = () => {
+  const localize = useLocalize();
+  const { user } = useAuthContext();
+  const [editMode, setEditMode] = useState(false);
+  const [endpointsMenu, setEndpointsMenu] = useState(true);
+  const [modelSelect, setModelSelect] = useState(true);
+  const [parameters, setParameters] = useState(true);
+  const [presets, setPresets] = useState(true);
+
+  if (user?.role !== SystemRoles.ADMIN) {
+    return null;
+  }
+
+  const handleSave = () => {
+    setEditMode(false);
+  };
+
+  const handleCancel = () => {
+    setEditMode(false);
+  };
+
+  return (
+    <div className="p-4">
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-lg font-semibold">{localize('com_ui_endpoints_and_models')}</h3>
+        {!editMode ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1"
+            onClick={() => setEditMode(true)}
+          >
+            <Edit className="h-4 w-4" />
+            {localize('com_ui_edit')}
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1"
+              onClick={handleCancel}
+            >
+              <X className="h-4 w-4" />
+              {localize('com_ui_cancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="submit"
+              className="gap-1"
+              onClick={handleSave}
+            >
+              <Save className="h-4 w-4" />
+              {localize('com_ui_save')}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-border-light bg-surface-secondary p-4">
+        <h4 className="mb-4 font-medium">{localize('com_ui_interface_settings')}</h4>
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">{localize('com_ui_endpoints_menu')}</p>
+              <p className="text-sm text-text-secondary">
+                {localize('com_ui_endpoints_menu_description')}
+              </p>
+            </div>
+            <Switch
+              checked={endpointsMenu}
+              onCheckedChange={setEndpointsMenu}
+              disabled={!editMode}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">{localize('com_ui_model_select')}</p>
+              <p className="text-sm text-text-secondary">
+                {localize('com_ui_model_select_description')}
+              </p>
+            </div>
+            <Switch
+              checked={modelSelect}
+              onCheckedChange={setModelSelect}
+              disabled={!editMode}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">{localize('com_ui_parameters')}</p>
+              <p className="text-sm text-text-secondary">
+                {localize('com_ui_parameters_description')}
+              </p>
+            </div>
+            <Switch
+              checked={parameters}
+              onCheckedChange={setParameters}
+              disabled={!editMode}
+            />
+          </div>
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="font-medium">{localize('com_ui_presets')}</p>
+              <p className="text-sm text-text-secondary">
+                {localize('com_ui_presets_description')}
+              </p>
+            </div>
+            <Switch
+              checked={presets}
+              onCheckedChange={setPresets}
+              disabled={!editMode}
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-lg border border-border-light bg-surface-secondary p-4">
+        <h4 className="mb-4 font-medium">{localize('com_ui_model_specs')}</h4>
+        <div className="overflow-hidden rounded-lg border border-border-light">
+          <table className="w-full">
+            <thead className="bg-surface-tertiary">
+              <tr>
+                <th className="p-2 text-left">{localize('com_ui_name')}</th>
+                <th className="p-2 text-left">{localize('com_ui_endpoint')}</th>
+                <th className="p-2 text-left">{localize('com_ui_enabled')}</th>
+                <th className="p-2 text-left">{localize('com_ui_actions')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className="border-t border-border-light">
+                <td className="p-2">gpt-4-turbo</td>
+                <td className="p-2">openai</td>
+                <td className="p-2">
+                  <Switch checked={true} disabled={!editMode} />
+                </td>
+                <td className="p-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1"
+                    disabled={!editMode}
+                  >
+                    <Edit className="h-4 w-4" />
+                    {localize('com_ui_edit')}
+                  </Button>
+                </td>
+              </tr>
+              <tr className="border-t border-border-light">
+                <td className="p-2">claude-3-opus</td>
+                <td className="p-2">anthropic</td>
+                <td className="p-2">
+                  <Switch checked={true} disabled={!editMode} />
+                </td>
+                <td className="p-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1"
+                    disabled={!editMode}
+                  >
+                    <Edit className="h-4 w-4" />
+                    {localize('com_ui_edit')}
+                  </Button>
+                </td>
+              </tr>
+              <tr className="border-t border-border-light">
+                <td className="p-2">gemini-pro</td>
+                <td className="p-2">google</td>
+                <td className="p-2">
+                  <Switch checked={false} disabled={!editMode} />
+                </td>
+                <td className="p-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="gap-1"
+                    disabled={!editMode}
+                  >
+                    <Edit className="h-4 w-4" />
+                    {localize('com_ui_edit')}
+                  </Button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default EndpointsModelsPage;
+diff --git a/client/src/components/Admin/LimitsPage.tsx b/client/src/components/Admin/LimitsPage.tsx
+new file mode 100644
+index 00000000..14883c59
+--- /dev/null
++++ b/client/src/components/Admin/LimitsPage.tsx
+@@ -0,0 +1,148 @@
+import { useState } from 'react';
+import { Sliders, Edit, Save, X } from 'lucide-react';
+import { SystemRoles, Permissions, PermissionTypes } from 'librechat-data-provider';
+import { useLocalize, useAuthContext } from '~/hooks';
+import { Button, Input } from '@librechat/client';
+
+export const LimitsPage = () => {
+  const localize = useLocalize();
+  const { user, roles } = useAuthContext();
+  const [editMode, setEditMode] = useState(false);
+  
+  const [userAgentLimit, setUserAgentLimit] = useState(
+    roles?.[SystemRoles.USER]?.permissions?.[PermissionTypes.AGENTS]?.[Permissions.MAX_CREATE] || 10
+  );
+  
+  const [adminAgentLimit, setAdminAgentLimit] = useState(
+    roles?.[SystemRoles.ADMIN]?.permissions?.[PermissionTypes.AGENTS]?.[Permissions.MAX_CREATE] || 100
+  );
+
+  if (user?.role !== SystemRoles.ADMIN) {
+    return null;
+  }
+
+  const handleSave = () => {
+    setEditMode(false);
+  };
+
+  const handleCancel = () => {
+    setEditMode(false);
+  };
+
+  return (
+    <div className="p-4">
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-lg font-semibold">{localize('com_ui_limits')}</h3>
+        {!editMode ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1"
+            onClick={() => setEditMode(true)}
+          >
+            <Edit className="h-4 w-4" />
+            {localize('com_ui_edit')}
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1"
+              onClick={handleCancel}
+            >
+              <X className="h-4 w-4" />
+              {localize('com_ui_cancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="submit"
+              className="gap-1"
+              onClick={handleSave}
+            >
+              <Save className="h-4 w-4" />
+              {localize('com_ui_save')}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="rounded-lg border border-border-light bg-surface-secondary p-4">
+        <h4 className="mb-4 font-medium">{localize('com_ui_agent_creation_limits')}</h4>
+        <div className="space-y-4">
+          <div>
+            <p className="mb-1 font-medium">{SystemRoles.USER}</p>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min="0"
+                value={userAgentLimit}
+                onChange={(e) => setUserAgentLimit(parseInt(e.target.value))}
+                disabled={!editMode}
+                className="w-24"
+              />
+              <span className="text-sm text-text-secondary">
+                {localize('com_ui_max_agents_per_user')}
+              </span>
+            </div>
+          </div>
+          <div>
+            <p className="mb-1 font-medium">{SystemRoles.ADMIN}</p>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min="0"
+                value={adminAgentLimit}
+                onChange={(e) => setAdminAgentLimit(parseInt(e.target.value))}
+                disabled={!editMode}
+                className="w-24"
+              />
+              <span className="text-sm text-text-secondary">
+                {localize('com_ui_max_agents_per_user')}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 rounded-lg border border-border-light bg-surface-secondary p-4">
+        <h4 className="mb-4 font-medium">{localize('com_ui_token_limits')}</h4>
+        <div className="space-y-4">
+          <div>
+            <p className="mb-1 font-medium">{localize('com_ui_balance_enforcement')}</p>
+            <div className="flex items-center gap-2">
+              <select
+                className="rounded-md border border-border-light bg-surface-primary p-2"
+                disabled={!editMode}
+              >
+                <option value="none">{localize('com_ui_none')}</option>
+                <option value="soft">{localize('com_ui_soft')}</option>
+                <option value="hard">{localize('com_ui_hard')}</option>
+              </select>
+              <span className="text-sm text-text-secondary">
+                {localize('com_ui_balance_enforcement_description')}
+              </span>
+            </div>
+          </div>
+          <div>
+            <p className="mb-1 font-medium">{localize('com_ui_starting_balance')}</p>
+            <div className="flex items-center gap-2">
+              <Input
+                type="number"
+                min="0"
+                value="100"
+                disabled={!editMode}
+                className="w-24"
+              />
+              <span className="text-sm text-text-secondary">
+                {localize('com_ui_tokens_for_new_users')}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default LimitsPage;
+diff --git a/client/src/components/Admin/MCPPage.tsx b/client/src/components/Admin/MCPPage.tsx
+new file mode 100644
+index 00000000..4d51e416
+--- /dev/null
++++ b/client/src/components/Admin/MCPPage.tsx
+@@ -0,0 +1,152 @@
+import { useState } from 'react';
+import { Shield, Edit, Save, X, ExternalLink } from 'lucide-react';
+import { SystemRoles } from 'librechat-data-provider';
+import { useLocalize, useAuthContext } from '~/hooks';
+import { Button, Switch } from '@librechat/client';
+
+export const MCPPage = () => {
+  const localize = useLocalize();
+  const { user } = useAuthContext();
+  const [editMode, setEditMode] = useState(false);
+
+  if (user?.role !== SystemRoles.ADMIN) {
+    return null;
+  }
+
+  const handleSave = () => {
+    setEditMode(false);
+  };
+
+  const handleCancel = () => {
+    setEditMode(false);
+  };
+
+  const mcpServers = [
+    {
+      id: 'context7',
+      name: 'Context7',
+      description: 'Access up-to-date documentation for 1000+ npm packages and frameworks',
+      type: 'http',
+      enabled: true,
+      oauthRequired: false,
+    },
+    {
+      id: 'github',
+      name: 'GitHub',
+      description: 'Access GitHub repositories and issues',
+      type: 'http',
+      enabled: false,
+      oauthRequired: true,
+    },
+    {
+      id: 'jira',
+      name: 'Jira',
+      description: 'Access Jira issues and projects',
+      type: 'http',
+      enabled: false,
+      oauthRequired: true,
+    },
+  ];
+
+  return (
+    <div className="p-4">
+      <div className="mb-4 flex items-center justify-between">
+        <h3 className="text-lg font-semibold">MCP Servers</h3>
+        {!editMode ? (
+          <Button
+            size="sm"
+            variant="outline"
+            className="gap-1"
+            onClick={() => setEditMode(true)}
+          >
+            <Edit className="h-4 w-4" />
+            {localize('com_ui_edit')}
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="gap-1"
+              onClick={handleCancel}
+            >
+              <X className="h-4 w-4" />
+              {localize('com_ui_cancel')}
+            </Button>
+            <Button
+              size="sm"
+              variant="submit"
+              className="gap-1"
+              onClick={handleSave}
+            >
+              <Save className="h-4 w-4" />
+              {localize('com_ui_save')}
+            </Button>
+          </div>
+        )}
+      </div>
+
+      <div className="overflow-hidden rounded-lg border border-border-light">
+        <table className="w-full">
+          <thead className="bg-surface-tertiary">
+            <tr>
+              <th className="p-2 text-left">{localize('com_ui_name')}</th>
+              <th className="p-2 text-left">{localize('com_ui_description')}</th>
+              <th className="p-2 text-left">{localize('com_ui_type')}</th>
+              <th className="p-2 text-center">{localize('com_ui_enabled')}</th>
+              <th className="p-2 text-center">OAuth</th>
+              <th className="p-2 text-left">{localize('com_ui_actions')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {mcpServers.map((server) => (
+              <tr key={server.id} className="border-t border-border-light">
+                <td className="p-2">
+                  <div className="flex items-center gap-2">
+                    <Shield className="h-4 w-4 text-blue-500" />
+                    {server.name}
+                  </div>
+                </td>
+                <td className="p-2 max-w-xs truncate">{server.description}</td>
+                <td className="p-2">{server.type}</td>
+                <td className="p-2 text-center">
+                  <Switch
+                    checked={server.enabled}
+                    disabled={!editMode}
+                    className="mx-auto"
+                  />
+                </td>
+                <td className="p-2 text-center">
+                  {server.oauthRequired ? (
+                    <span className="inline-flex items-center rounded-full bg-blue-100 px-2 py-1 text-xs font-medium text-blue-800 dark:bg-blue-900 dark:text-blue-300">
+                      {localize('com_ui_required')}
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center rounded-full bg-gray-100 px-2 py-1 text-xs font-medium text-gray-800 dark:bg-gray-700 dark:text-gray-300">
+                      {localize('com_ui_no')}
+                    </span>
+                  )}
+                </td>
+                <td className="p-2">
+                  {server.oauthRequired && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="gap-1"
+                      disabled={!server.enabled}
+                    >
+                      <ExternalLink className="h-4 w-4" />
+                      OAuth
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+export default MCPPage;
+diff --git a/client/src/components/Admin/OverviewPage.tsx b/client/src/components/Admin/OverviewPage.tsx
+new file mode 100644
+index 00000000..eaa0d5e3
+--- /dev/null
++++ b/client/src/components/Admin/OverviewPage.tsx
+@@ -0,0 +1,75 @@
+import { useState, useEffect } from 'react';
+import { BarChart3, Users, Settings, Server } from 'lucide-react';
+import { SystemRoles } from 'librechat-data-provider';
+import { useLocalize, useAuthContext } from '~/hooks';
+import { useGetAdminUsersQuery, useGetAdminAgentsQuery } from '~/data-provider/Admin';
+
+export const OverviewPage = () => {
+  const localize = useLocalize();
+  const { user } = useAuthContext();
+  const [userCount, setUserCount] = useState(0);
+  const [agentCount, setAgentCount] = useState(0);
+  const [globalAgentCount, setGlobalAgentCount] = useState(0);
+
+  const { data: usersData } = useGetAdminUsersQuery({ limit: 1 });
+  const { data: agentsData } = useGetAdminAgentsQuery({ admin: true });
+
+  useEffect(() => {
+    if (usersData?.users) {
+      setUserCount(usersData.users.length);
+    }
+  }, [usersData]);
+
+  useEffect(() => {
+    if (agentsData) {
+      setAgentCount(agentsData.length);
+      setGlobalAgentCount(agentsData.filter((agent) => agent.isGlobal).length);
+    }
+  }, [agentsData]);
+
+  if (user?.role !== SystemRoles.ADMIN) {
+    return null;
+  }
+
+  return (
+    <div className="p-4">
+      <h3 className="mb-4 text-lg font-semibold">{localize('com_ui_overview')}</h3>
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <div className="rounded-lg border border-border-light bg-surface-secondary p-4">
+          <div className="flex items-center gap-2">
+            <Users className="h-5 w-5 text-blue-500" />
+            <h4 className="font-medium">{localize('com_ui_users')}</h4>
+          </div>
+          <p className="mt-2 text-2xl font-bold">{userCount}</p>
+        </div>
+        <div className="rounded-lg border border-border-light bg-surface-secondary p-4">
+          <div className="flex items-center gap-2">
+            <Settings className="h-5 w-5 text-green-500" />
+            <h4 className="font-medium">{localize('com_ui_agents')}</h4>
+          </div>
+          <p className="mt-2 text-2xl font-bold">{agentCount}</p>
+          <p className="text-sm text-text-secondary">
+            {globalAgentCount} {localize('com_ui_global')}
+          </p>
+        </div>
+        <div className="rounded-lg border border-border-light bg-surface-secondary p-4">
+          <div className="flex items-center gap-2">
+            <Server className="h-5 w-5 text-purple-500" />
+            <h4 className="font-medium">{localize('com_ui_endpoints')}</h4>
+          </div>
+          <p className="mt-2 text-2xl font-bold">-</p>
+        </div>
+      </div>
+      <div className="mt-8">
+        <h4 className="mb-2 font-medium">{localize('com_ui_activity')}</h4>
+        <div className="h-64 rounded-lg border border-border-light bg-surface-secondary p-4">
+          <div className="flex h-full items-center justify-center">
+            <BarChart3 className="h-12 w-12 text-text-secondary opacity-50" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default OverviewPage;
+diff --git a/client/src/components/Admin/index.ts b/client/src/components/Admin/index.ts
+new file mode 100644
+index 00000000..3ca3aa8c
+--- /dev/null
++++ b/client/src/components/Admin/index.ts
+@@ -0,0 +1,5 @@
+export { default as OverviewPage } from './OverviewPage';
+export { default as EndpointsModelsPage } from './EndpointsModelsPage';
+export { default as AgentsPage } from './AgentsPage';
+export { default as LimitsPage } from './LimitsPage';
+export { default as MCPPage } from './MCPPage';
+diff --git a/client/src/components/Nav/AccountSettings.tsx b/client/src/components/Nav/AccountSettings.tsx
+index a1e2b286..fbdc9ad0 100644
+--- a/client/src/components/Nav/AccountSettings.tsx
++++ b/client/src/components/Nav/AccountSettings.tsx
+@@ -1,7 +1,7 @@
+ import { useState, memo } from 'react';
+ import { useRecoilState } from 'recoil';
+ import * as Select from '@ariakit/react/select';
+-import { FileText, LogOut } from 'lucide-react';
++import { FileText, LogOut, Shield } from 'lucide-react';
+ import { LinkIcon, GearIcon, DropdownMenuSeparator, UserIcon } from '@librechat/client';
+ import { SystemRoles } from 'librechat-data-provider';
+ import { useGetStartupConfig, useGetUserBalance } from '~/data-provider';
+@@ -115,10 +115,10 @@ function AccountSettings() {
+         {user?.role === SystemRoles.ADMIN && (
+           <Select.SelectItem
+             value=""
+-            onClick={() => setShowAdminShell(true)}
++            onClick={() => window.location.href = '/d/admin'}
+             className="select-item text-sm"
+           >
+-            <GearIcon className="icon-md" aria-hidden="true" />
++            <Shield className="icon-md" aria-hidden="true" />
+             Admin Dashboard
+           </Select.SelectItem>
+         )}
+diff --git a/client/src/routes/Admin.tsx b/client/src/routes/Admin.tsx
+new file mode 100644
+index 00000000..7081109f
+--- /dev/null
++++ b/client/src/routes/Admin.tsx
+@@ -0,0 +1,115 @@
+import { useState } from 'react';
+import { Navigate } from 'react-router-dom';
+import { Shield, Users, Settings, BarChart3, Server, Sliders } from 'lucide-react';
+import { SystemRoles } from 'librechat-data-provider';
+import { useAuthContext, useLocalize } from '~/hooks';
+import {
+  OverviewPage,
+  EndpointsModelsPage,
+  AgentsPage,
+  LimitsPage,
+  MCPPage,
+} from '~/components/Admin';
+
+const AdminDashboard = () => {
+  const localize = useLocalize();
+  const { user } = useAuthContext();
+  const [activeTab, setActiveTab] = useState('overview');
+
+  if (user?.role !== SystemRoles.ADMIN) {
+    return <Navigate to="/" replace />;
+  }
+
+  const tabs = [
+    {
+      id: 'overview',
+      label: localize('com_ui_overview'),
+      icon: BarChart3,
+    },
+    {
+      id: 'users',
+      label: localize('com_ui_users'),
+      icon: Users,
+    },
+    {
+      id: 'agents',
+      label: localize('com_ui_agents'),
+      icon: Settings,
+    },
+    {
+      id: 'endpoints',
+      label: localize('com_ui_endpoints'),
+      icon: Server,
+    },
+    {
+      id: 'limits',
+      label: localize('com_ui_limits'),
+      icon: Sliders,
+    },
+    {
+      id: 'mcp',
+      label: 'MCP',
+      icon: Shield,
+    },
+  ];
+
+  const renderTabContent = () => {
+    switch (activeTab) {
+      case 'overview':
+        return <OverviewPage />;
+      case 'users':
+        return (
+          <div className="p-4">
+            <h3 className="mb-4 text-lg font-semibold">{localize('com_ui_users')}</h3>
+            <p className="text-text-secondary">
+              {localize('com_ui_admin_dashboard_users_description')}
+            </p>
+          </div>
+        );
+      case 'agents':
+        return <AgentsPage />;
+      case 'endpoints':
+        return <EndpointsModelsPage />;
+      case 'limits':
+        return <LimitsPage />;
+      case 'mcp':
+        return <MCPPage />;
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="border-b border-border-light bg-surface-primary p-4">
+        <h2 className="text-xl font-bold">{localize('com_ui_admin_dashboard')}</h2>
+      </div>
+      <div className="flex flex-1">
+        <div className="w-64 border-r border-border-light bg-surface-primary">
+          <nav className="p-2">
+            {tabs.map((tab) => {
+              const IconComponent = tab.icon;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`flex w-full items-center gap-2 rounded-lg p-2 text-left transition-colors ${
+                    activeTab === tab.id
+                      ? 'bg-surface-tertiary text-text-primary'
+                      : 'text-text-secondary hover:bg-surface-hover'
+                  }`}
+                >
+                  <IconComponent className="h-4 w-4" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+        <div className="flex-1 overflow-auto">{renderTabContent()}</div>
+      </div>
+    </div>
+  );
+};
+
+export default AdminDashboard;
+diff --git a/client/src/routes/Dashboard.tsx b/client/src/routes/Dashboard.tsx
+index 9554f7d9..0c6d807c 100644
+--- a/client/src/routes/Dashboard.tsx
++++ b/client/src/routes/Dashboard.tsx
+@@ -5,6 +5,7 @@ import {
+   CreatePromptForm,
+   EmptyPromptPreview,
+ } from '~/components/Prompts';
++import AdminDashboard from './Admin';
+ import DashboardRoute from './Layouts/Dashboard';
+ 
+ const dashboardRoutes = {
+@@ -72,9 +73,13 @@ const dashboardRoutes = {
+         },
+       ],
+     },
++    {
++      path: 'admin',
++      element: <AdminDashboard />,
++    },
+     {
+       path: '*',
+-      element: <Navigate to="/d/files" replace={true} />,
++      element: <Navigate to="/d/prompts" replace={true} />,
+     },
+   ],
+ };
+diff --git a/client/src/routes/Layouts/DashBreadcrumb.tsx b/client/src/routes/Layouts/DashBreadcrumb.tsx
+index c6db3a18..e02067dc 100644
+--- a/client/src/routes/Layouts/DashBreadcrumb.tsx
++++ b/client/src/routes/Layouts/DashBreadcrumb.tsx
+@@ -2,13 +2,14 @@ import { useMemo, useCallback } from 'react';
+ import { useLocation } from 'react-router-dom';
+ import { SystemRoles } from 'librechat-data-provider';
+ import { useRecoilValue, useSetRecoilState } from 'recoil';
+-import { ArrowLeft, MessageSquareQuote } from 'lucide-react';
++import { ArrowLeft, MessageSquareQuote, Shield } from 'lucide-react';
+ import {
+   Breadcrumb,
+   BreadcrumbItem,
+   BreadcrumbLink,
+   BreadcrumbList,
+   BreadcrumbSeparator,
++  Button,
+   // BreadcrumbEllipsis,
+   // DropdownMenu,
+   // DropdownMenuItem,
+@@ -106,7 +107,20 @@ export default function DashBreadcrumb() {
+       </Breadcrumb>
+       <div className="flex items-center justify-center gap-2">
+         {isPromptsPath && <AdvancedSwitch />}
+-        {user?.role === SystemRoles.ADMIN && <AdminSettings />}
++        {user?.role === SystemRoles.ADMIN && (
++          <>
++            <AdminSettings />
++            <Button
++              size={'sm'}
++              variant={'outline'}
++              className="h-10 w-fit gap-1 border transition-all dark:bg-transparent dark:hover:bg-surface-tertiary"
++              onClick={useCustomLink('/d/admin')}
++            >
++              <Shield className="h-4 w-4" aria-hidden="true" />
++              <span className="hidden sm:flex">Admin</span>
++            </Button>
++          </>
++        )}
+       </div>
+     </div>
+   );
+-- 
+2.34.1
+
+
